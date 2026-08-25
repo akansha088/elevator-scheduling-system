@@ -1,14 +1,27 @@
 #include "ElevatorSystem.h"
+#include <iostream>
 
-ElevatorSystem::ElevatorSystem(int numElevators, int startFloor) {
+ElevatorSystem::ElevatorSystem(int numElevators, std::unique_ptr<Scheduler> scheduler, int startFloor)
+    : scheduler(std::move(scheduler)) {
     for (int i = 0; i < numElevators; i++) {
-        elevators.emplace_back(i + 1, startFloor);   // ids 1..N
+        elevators.emplace_back(i + 1, startFloor);
     }
+}
+
+void ElevatorSystem::handleRequest(const Request& request) {
+    int chosenIndex = scheduler->assign(request, elevators);
+    if (chosenIndex == -1) {
+        std::cout << "No elevator available for request at floor " << request.floor << "\n";
+        return;
+    }
+    std::cout << "Assigning floor " << request.floor
+               << " to Elevator " << (chosenIndex + 1) << "\n";
+    elevators[chosenIndex].addDestination(request.floor);
 }
 
 void ElevatorSystem::addDestination(int elevatorIndex, int floor) {
     if (elevatorIndex < 0 || elevatorIndex >= static_cast<int>(elevators.size())) {
-        return;   // invalid index — ignore for now, we'll add proper error handling later if needed
+        return;
     }
     elevators[elevatorIndex].addDestination(floor);
 }
