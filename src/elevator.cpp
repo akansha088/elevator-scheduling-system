@@ -8,8 +8,23 @@ Elevator::Elevator(int id, int startFloor)
       direction(Direction::IDLE),
       state(ElevatorState::IDLE) {}
 
-void Elevator::setTargetFloor(int floor) {
-    targetFloor = floor;
+void Elevator::addDestination(int floor) {
+    destinationFloors.push(floor);
+
+    // If the elevator is currently idle, start heading there immediately.
+    if (state == ElevatorState::IDLE) {
+        startNextDestination();
+    }
+}
+
+void Elevator::startNextDestination() {
+    if (destinationFloors.empty()) {
+        direction = Direction::IDLE;
+        state = ElevatorState::IDLE;
+        return;
+    }
+
+    targetFloor = destinationFloors.front();
     updateDirection();
 }
 
@@ -28,14 +43,15 @@ void Elevator::updateDirection() {
 
 void Elevator::step() {
     if (state == ElevatorState::DOORS_OPEN) {
-        // Doors were open last tick — close them and go idle.
-        state = ElevatorState::IDLE;
-        direction = Direction::IDLE;
+        // Doors were open last tick — this destination is served, remove it.
+        if (!destinationFloors.empty()) {
+            destinationFloors.pop();
+        }
+        startNextDestination();   // moves on, or goes IDLE if nothing left
         return;
     }
 
     if (state == ElevatorState::IDLE) {
-        // Already idle and stationary — nothing to do until a new target is set.
         return;
     }
 
@@ -48,7 +64,7 @@ void Elevator::step() {
 
     if (currentFloor == targetFloor) {
         direction = Direction::IDLE;
-        state = ElevatorState::DOORS_OPEN;   // arrival — open doors this tick only
+        state = ElevatorState::DOORS_OPEN;
     }
 }
 
@@ -62,4 +78,4 @@ void Elevator::printStatus() const {
               << (state == ElevatorState::MOVING ? "MOVING" :
                   state == ElevatorState::DOORS_OPEN ? "DOORS_OPEN" : "IDLE")
               << "\n";
-}
+}   

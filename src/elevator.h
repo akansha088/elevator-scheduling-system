@@ -1,28 +1,20 @@
 #pragma once
-
-enum class Direction {
-    UP,
-    DOWN,
-    IDLE
-};
-
-enum class ElevatorState {
-    IDLE,
-    MOVING,
-    DOORS_OPEN
-};
+#include <queue>
+#include "Enums.h"
+#include "Request.h"
 
 class Elevator {
 public:
     Elevator(int id, int startFloor);
 
-    void setTargetFloor(int floor);
-    void step();          // advance simulation by one tick
+    void addDestination(int floor);   // replaces setTargetFloor
+    void step();
     void printStatus() const;
 
     int getCurrentFloor() const { return currentFloor; }
     Direction getDirection() const { return direction; }
     ElevatorState getState() const { return state; }
+    bool hasDestinations() const { return !destinationFloors.empty(); }
 
 private:
     int id;
@@ -30,6 +22,8 @@ private:
     int targetFloor;
     Direction direction;
     ElevatorState state;
+    std::queue<int> destinationFloors;
 
     void updateDirection();
+    void startNextDestination();
 };
