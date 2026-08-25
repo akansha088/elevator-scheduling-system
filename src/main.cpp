@@ -2,24 +2,31 @@
 #include <memory>
 #include "ElevatorSystem.h"
 #include "NearestElevatorScheduler.h"
+#include "LookScheduler.h"
 
 int main() {
-    ElevatorSystem system(3, std::make_unique<NearestElevatorScheduler>());
+    std::cout << "--- NearestElevatorScheduler ---\n";
+    {
+        ElevatorSystem system(3, std::make_unique<NearestElevatorScheduler>());
+        system.addDestination(0, 8);   // elevator 1 heading up to floor 8
+        for (int tick = 0; tick < 3; tick++) system.tick();   // let it get partway (floor 3)
 
-    // Elevators start at floor 0, but let's move them apart first so "nearest" is meaningful to observe.
-    system.addDestination(0, 2);   // elevator 1 -> floor 2
-    system.addDestination(1, 6);   // elevator 2 -> floor 6
-    system.addDestination(2, 9);   // elevator 3 -> floor 9
-
-    for (int tick = 0; tick < 12 && system.anyElevatorActive(); tick++) {
-        system.tick();
+        // Elevator 1 is at floor 3, moving UP toward 8.
+        // Elevator 2 is at floor 0, idle.
+        // A request comes in at floor 2 (behind elevator 1, but elevator 2 is closer).
+        Request request(2, RequestType::HALL, Direction::UP, 0);
+        system.handleRequest(request);   // nearest-elevator only looks at distance
     }
 
-    std::cout << "\nElevators positioned. Now sending a hall request...\n\n";
+    std::cout << "\n--- LookScheduler ---\n";
+    {
+        ElevatorSystem system(3, std::make_unique<LookScheduler>());
+        system.addDestination(0, 8);
+        for (int tick = 0; tick < 3; tick++) system.tick();
 
-    // Now test the scheduler: who gets assigned to floor 5?
-    Request hallRequest(5, RequestType::HALL, Direction::UP, /*timeCreated=*/0);
-    system.handleRequest(hallRequest);
+        Request request(2, RequestType::HALL, Direction::UP, 0);
+        system.handleRequest(request);   // LOOK should penalize elevator 1 (moving away/already past)
+    }
 
     return 0;
 }

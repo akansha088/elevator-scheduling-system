@@ -4,50 +4,55 @@
 Elevator::Elevator(int id, int startFloor)
     : id(id),
       currentFloor(startFloor),
-      targetFloor(startFloor),
       direction(Direction::IDLE),
       state(ElevatorState::IDLE) {}
 
 void Elevator::addDestination(int floor) {
-    destinationFloors.push(floor);
+    if (floor > currentFloor) {
+        upDestinations.push(floor);
+    } else if (floor < currentFloor) {
+        downDestinations.push(floor);
+    }
+    // If floor == currentFloor, it's already "arrived" — nothing to queue.
 
-    // If the elevator is currently idle, start heading there immediately.
     if (state == ElevatorState::IDLE) {
-        startNextDestination();
+        pickNextDirection();
     }
 }
 
-void Elevator::startNextDestination() {
-    if (destinationFloors.empty()) {
-        direction = Direction::IDLE;
-        state = ElevatorState::IDLE;
+void Elevator::pickNextDirection() {
+    // Prefer continuing in the current direction if there's still work that way (LOOK behavior).
+    if (direction == Direction::UP && !upDestinations.empty()) {
+        state = ElevatorState::MOVING;
+        return;
+    }
+    if (direction == Direction::DOWN && !downDestinations.empty()) {
+        state = ElevatorState::MOVING;
         return;
     }
 
-    targetFloor = destinationFloors.front();
-    updateDirection();
-}
-
-void Elevator::updateDirection() {
-    if (targetFloor > currentFloor) {
+    // Otherwise, pick whichever direction has work; prefer UP if both are equally available.
+    if (!upDestinations.empty()) {
         direction = Direction::UP;
         state = ElevatorState::MOVING;
-    } else if (targetFloor < currentFloor) {
+    } else if (!downDestinations.empty()) {
         direction = Direction::DOWN;
         state = ElevatorState::MOVING;
     } else {
         direction = Direction::IDLE;
-        state = ElevatorState::DOORS_OPEN;
+        state = ElevatorState::IDLE;
     }
 }
 
 void Elevator::step() {
     if (state == ElevatorState::DOORS_OPEN) {
-        // Doors were open last tick — this destination is served, remove it.
-        if (!destinationFloors.empty()) {
-            destinationFloors.pop();
+        // This floor was just served — remove it from whichever queue it came from.
+        if (direction == Direction::UP && !upDestinations.empty() && upDestinations.top() == currentFloor) {
+            upDestinations.pop();
+        } else if (direction == Direction::DOWN && !downDestinations.empty() && downDestinations.top() == currentFloor) {
+            downDestinations.pop();
         }
-        startNextDestination();   // moves on, or goes IDLE if nothing left
+        pickNextDirection();
         return;
     }
 
@@ -58,13 +63,14 @@ void Elevator::step() {
     // state == MOVING
     if (direction == Direction::UP) {
         currentFloor++;
+        if (!upDestinations.empty() && upDestinations.top() == currentFloor) {
+            state = ElevatorState::DOORS_OPEN;
+        }
     } else if (direction == Direction::DOWN) {
         currentFloor--;
-    }
-
-    if (currentFloor == targetFloor) {
-        direction = Direction::IDLE;
-        state = ElevatorState::DOORS_OPEN;
+        if (!downDestinations.empty() && downDestinations.top() == currentFloor) {
+            state = ElevatorState::DOORS_OPEN;
+        }
     }
 }
 
@@ -78,4 +84,4 @@ void Elevator::printStatus() const {
               << (state == ElevatorState::MOVING ? "MOVING" :
                   state == ElevatorState::DOORS_OPEN ? "DOORS_OPEN" : "IDLE")
               << "\n";
-}   
+}
